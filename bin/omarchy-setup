@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# shellcheck source=lib/log.sh
+source "$REPO_ROOT/lib/log.sh"
+# shellcheck source=lib/common.sh
+source "$REPO_ROOT/lib/common.sh"
+# shellcheck source=lib/sudo.sh
+source "$REPO_ROOT/lib/sudo.sh"
+# shellcheck source=lib/packages.sh
+source "$REPO_ROOT/lib/packages.sh"
+# shellcheck source=lib/stow.sh
+source "$REPO_ROOT/lib/stow.sh"
+
+PROFILE_GENERAL=0
+PROFILE_WORK=0
+PROFILE_SECURITY=0
+PROFILE_PRIVATE=0
+RUN_AUDIT_ONLY=0
+RUN_PACKAGES=1
+RUN_DOTFILES=1
+AUTO_YES=0
+SETUP_DRY_RUN=0
+SECRETS_DIR=''
+BACKUP_DIR_DEFAULT="$HOME/.local/state/omarchy-backups/$(common::timestamp)"
+BACKUP_DIR="$BACKUP_DIR_DEFAULT"
+
+usage() {
+  cat <<'USAGE'
+Usage: bin/omarchy-setup [options]
+
+Profiles:
+  --general
+  --work
+  --security
+  --private
+  --all                    Enable all profiles
+
+Behavior:
+  --audit-only             Run audit and exit
+  --packages-only          Install packages only
+  --dotfiles-only          Apply dotfiles only
+  --dry-run                Print actions without mutating system
+  --yes                    Non-interactive mode
+  --secrets-dir <path>     Path to mounted private .secrets repo (optional)
+  --backup-dir <path>      Dotfile backup path (default: ~/.local/state/omarchy-backups/<timestamp>)
+  -h, --help               Show help
+
+Default behavior with no profile flags: --general
+USAGE
+}
+
+run_profile_app_scripts() {
+  local profile="$1"
+  local app_dir="$REPO_ROOT/apps/$profile"
+  local script=''
+
+  [[ -d "$app_dir" ]] || return 0
+
+  for script in "$app_dir"/*.sh; do
+    [[ -f "$script" ]] || continue
+    if [[ "$SETUP_DRY_RUN" == "1" ]]; then
+      log::info "[dry-run] app setup script: $script"
+      continue
+    fi
+    log::info "Running app setup script: $script"
+    SETUP_DRY_RUN="$SETUP_DRY_RUN" bash "$script"
+  done
+}
+
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --general) PROFILE_GENERAL=1; shift ;;
+    --work) PROFILE_WORK=1; shift ;;
+    --security) PROFILE_SECURITY=1; shift ;;
+    --private) PROFILE_PRIVATE=1; shift ;;
+    --all)
+      PROFILE_GENERAL=1
+      PROFILE_WORK=1
+      PROFILE_SECURITY=1
+      PROFILE_PRIVATE=1
+      shift
+      ;;
+    --audit-only) RUN_AUDIT_ONLY=1; shift ;;
+    --packages-only) RUN_DOTFILES=0; shift ;;
+    --dotfiles-only) RUN_PACKAGES=0; shift ;;
+    --dry-run) SETUP_DRY_RUN=1; shift ;;
+    --yes) AUTO_YES=1; shift ;;
+    --secrets-dir)
+      SECRETS_DIR="${2:-}"
+      shift 2
+      ;;
+    --backup-dir)
+      BACKUP_DIR="${2:-}"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      log::die "Unknown argument: $1"
+      ;;
+  esac
+done
+
+if [[ "$PROFILE_GENERAL" == "0" && "$PROFILE_WORK" == "0" && "$PROFILE_SECURITY" == "0" && "$PROFILE_PRIVATE" == "0" ]]; then
+  PROFILE_GENERAL=1
+fi
+
+if [[ "$RUN_AUDIT_ONLY" == "1" ]]; then
+  "$REPO_ROOT/bin/omarchy-audit"
+  exit 0
+fi
+
+declare -a profiles=()
+[[ "$PROFILE_GENERAL" == "1" ]] && profiles+=(general)
+[[ "$PROFILE_WORK" == "1" ]] && profiles+=(work)
+[[ "$PROFILE_SECURITY" == "1" ]] && profiles+=(security)
+[[ "$PROFILE_PRIVATE" == "1" ]] && profiles+=(private)
+
+if [[ "${#profiles[@]}" -eq 0 ]]; then
+  log::die "No profiles selected"
+fi
+
+if [[ -n "$SECRETS_DIR" ]]; then
+  if [[ "$SECRETS_DIR" != /* ]]; then
+    SECRETS_DIR="$REPO_ROOT/$SECRETS_DIR"
+  fi
+  [[ -d "$SECRETS_DIR" ]] || log::die "Provided --secrets-dir does not exist: $SECRETS_DIR"
+fi
+
+if [[ "$BACKUP_DIR" != /* ]]; then
+  BACKUP_DIR="$REPO_ROOT/$BACKUP_DIR"
+fi
+
+log::info "Selected profiles: ${profiles[*]}"
+log::info "Dry-run mode: $SETUP_DRY_RUN"
+
+if [[ "$RUN_PACKAGES" == "1" ]]; then
+  if [[ "$AUTO_YES" != "1" && "$SETUP_DRY_RUN" != "1" ]]; then
+    log::info "Package install will require sudo privileges"
+  fi
+
+  sudo::ensure_session
+  packages::ensure_repositories_for_profiles "${profiles[@]}"
+
+  profile=''
+  for profile in "${profiles[@]}"; do
+    log::info "Applying package manifests for profile: $profile"
+    packages::install_pacman_manifest "$REPO_ROOT/profiles/$profile/packages.pacman.txt"
+    packages::install_aur_manifest "$REPO_ROOT/profiles/$profile/packages.aur.txt"
+    run_profile_app_scripts "$profile"
+  done
+fi
+
+if [[ "$RUN_DOTFILES" == "1" ]]; then
+  if ! mkdir -p "$BACKUP_DIR" 2>/dev/null; then
+    local_fallback_backup="$REPO_ROOT/.backups/$(common::timestamp)"
+    log::warn "Cannot create backup directory '$BACKUP_DIR'; falling back to '$local_fallback_backup'"
+    BACKUP_DIR="$local_fallback_backup"
+    mkdir -p "$BACKUP_DIR"
+  fi
+
+  declare -a stow_packages=()
+  declare -A seen=()
+  profile=''
+  package=''
+  for profile in "${profiles[@]}"; do
+    while IFS= read -r package; do
+      [[ -n "$package" ]] || continue
+      if [[ -z "${seen[$package]:-}" ]]; then
+        stow_packages+=("$package")
+        seen[$package]=1
+      fi
+    done < <(stow::load_packages_from_manifest "$REPO_ROOT/profiles/$profile/stow-manifest.txt")
+  done
+
+  if [[ "${#stow_packages[@]}" -eq 0 ]]; then
+    log::warn "No stow packages selected from profile manifests"
+  else
+    log::info "Applying stow packages: ${stow_packages[*]}"
+    for package in "${stow_packages[@]}"; do
+      stow::backup_conflicts_for_package "$REPO_ROOT" "$HOME" "$BACKUP_DIR" "$package"
+      stow::apply_package "$REPO_ROOT" "$HOME" "$package"
+    done
+    log::info "Dotfile backup directory: $BACKUP_DIR"
+  fi
+fi
+
+if [[ "$RUN_PACKAGES" == "1" || "$RUN_DOTFILES" == "1" ]]; then
+  "$REPO_ROOT/bin/omarchy-audit" --output-dir "$REPO_ROOT/audit/latest" --format both
+fi
+
+log::info "Setup complete"

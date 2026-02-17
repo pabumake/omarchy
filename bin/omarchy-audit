@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# shellcheck source=lib/log.sh
+source "$REPO_ROOT/lib/log.sh"
+# shellcheck source=lib/common.sh
+source "$REPO_ROOT/lib/common.sh"
+# shellcheck source=lib/audit.sh
+source "$REPO_ROOT/lib/audit.sh"
+
+since=''
+output_dir="$REPO_ROOT/audit/latest"
+format='both'
+
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --since)
+      since="${2:-}"
+      shift 2
+      ;;
+    --output-dir)
+      output_dir="${2:-}"
+      shift 2
+      ;;
+    --format)
+      format="${2:-}"
+      shift 2
+      ;;
+    -h|--help)
+      cat <<'USAGE'
+Usage: bin/omarchy-audit [options]
+
+Options:
+  --since <timestamp>      Override audit start timestamp (default: first install event)
+  --output-dir <path>      Output directory (default: audit/latest)
+  --format <json|md|both>  Report format (default: both)
+  -h, --help               Show this help
+USAGE
+      exit 0
+      ;;
+    *)
+      log::die "Unknown argument: $1"
+      ;;
+  esac
+done
+
+case "$format" in
+  json|md|both) ;;
+  *) log::die "Invalid --format '$format' (expected json|md|both)" ;;
+esac
+
+if [[ "$output_dir" != /* ]]; then
+  output_dir="$REPO_ROOT/$output_dir"
+fi
+
+audit::generate "$output_dir" "$since" "$format"

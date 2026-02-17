@@ -1,0 +1,9 @@
+cato-client-bin
+dnslookup-bin
+keeper-password-manager
+microsoft-edge-stable-bin
+outlook-for-linux-bin
+powershell-bin
+teams-for-linux-bin
+yubico-authenticator
+zen-browser-bin

@@ -1,0 +1,10 @@
+# Secrets/private data
+.secrets/
+
+# Generated audit outputs
+audit/tmp/
+
+# Local backups/state
+*.log
+.backups/
+backups/

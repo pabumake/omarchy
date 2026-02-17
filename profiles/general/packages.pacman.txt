@@ -1,0 +1,13 @@
+bun
+efibootmgr
+fwupd
+intel-ucode
+libfido2
+nano
+pam-u2f
+podman
+podman-compose
+sof-firmware
+sudo
+visual-studio-code-bin
+yq
