@@ -75,7 +75,8 @@ bin/omarchy-setup --all
 
 ```bash
 bin/omarchy-setup [--general] [--work] [--security] [--all] \
-  [--packages-only|--dotfiles-only] [--audit-only] [--dry-run] [--yes] [--backup-dir <path>]
+  [--packages-only|--dotfiles-only] [--audit-only] [--dry-run] [--restow] [--yes] \
+  [--backup-dir <path>]
 ```
 
 ```bash
@@ -93,6 +94,8 @@ scripts/backup-current-state.sh [--general|--work|--security|--all] \
 - Profile-to-stow mapping is defined in `profiles/*/stow-manifest.txt`.
 - Existing files are backed up before link operations to `~/.local/state/omarchy-backups/<timestamp>` by default.
 - Only dotfiles that would actually change are backed up; unchanged files are replaced with symlinks without backup copies.
+- Setup applies dotfiles in overlay mode by default (`stow --stow`), so unmanaged defaults are not removed.
+- Use `--restow` only if you intentionally want destructive synchronization (`stow --restow`).
 - `general` and `work` include stow packages by default.
 - `security` stow manifest is intentionally empty by default; add package names only when you actually add `stow/<package>/...` files.
 

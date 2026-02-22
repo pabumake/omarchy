@@ -6,6 +6,14 @@ stow::package_dir() {
   printf '%s/stow/%s\n' "$repo_root" "$pkg"
 }
 
+stow::resolve_apply_mode() {
+  local mode="${STOW_APPLY_MODE:-stow}"
+  case "$mode" in
+    stow|restow) printf '%s\n' "$mode" ;;
+    *) log::die "Invalid STOW_APPLY_MODE '$mode' (expected stow|restow)" ;;
+  esac
+}
+
 stow::backup_conflicts_for_package() {
   local repo_root="$1"
   local target_home="$2"
@@ -83,19 +91,28 @@ stow::apply_package() {
   local repo_root="$1"
   local target_home="$2"
   local pkg="$3"
+  local mode=''
+  local stow_flag=''
+
+  mode="$(stow::resolve_apply_mode)"
+  if [[ "$mode" == "restow" ]]; then
+    stow_flag='--restow'
+  else
+    stow_flag='--stow'
+  fi
 
   if [[ "${SETUP_DRY_RUN:-0}" == "1" ]]; then
     if ! command -v stow >/dev/null 2>&1; then
       log::warn "[dry-run] stow is not installed; skipping stow simulation for package '$pkg'"
       return 0
     fi
-    log::info "[dry-run] stow --simulate --restow -d $repo_root/stow -t $target_home $pkg"
-    stow --simulate --restow -d "$repo_root/stow" -t "$target_home" "$pkg" || true
+    log::info "[dry-run] stow --simulate $stow_flag -d $repo_root/stow -t $target_home $pkg"
+    stow --simulate "$stow_flag" -d "$repo_root/stow" -t "$target_home" "$pkg" || true
     return 0
   fi
 
   common::require_cmd stow
-  stow --restow -d "$repo_root/stow" -t "$target_home" "$pkg"
+  stow "$stow_flag" -d "$repo_root/stow" -t "$target_home" "$pkg"
 }
 
 stow::load_packages_from_manifest() {

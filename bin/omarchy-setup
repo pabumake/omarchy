@@ -23,6 +23,7 @@ RUN_PACKAGES=1
 RUN_DOTFILES=1
 AUTO_YES=0
 SETUP_DRY_RUN=0
+STOW_APPLY_MODE="${STOW_APPLY_MODE:-stow}"
 BACKUP_DIR_DEFAULT="$HOME/.local/state/omarchy-backups/$(common::timestamp)"
 BACKUP_DIR="$BACKUP_DIR_DEFAULT"
 
@@ -41,6 +42,7 @@ Behavior:
   --packages-only          Install packages only
   --dotfiles-only          Apply dotfiles only
   --dry-run                Print actions without mutating system
+  --restow                 Use destructive stow sync (removes links not in repo package)
   --yes                    Non-interactive mode
   --backup-dir <path>      Dotfile backup path (default: ~/.local/state/omarchy-backups/<timestamp>)
   -h, --help               Show help
@@ -82,6 +84,7 @@ while [[ "$#" -gt 0 ]]; do
     --packages-only) RUN_DOTFILES=0; shift ;;
     --dotfiles-only) RUN_PACKAGES=0; shift ;;
     --dry-run) SETUP_DRY_RUN=1; shift ;;
+    --restow) STOW_APPLY_MODE='restow'; shift ;;
     --yes) AUTO_YES=1; shift ;;
     --backup-dir)
       BACKUP_DIR="${2:-}"
@@ -119,8 +122,14 @@ if [[ "$BACKUP_DIR" != /* ]]; then
   BACKUP_DIR="$REPO_ROOT/$BACKUP_DIR"
 fi
 
+case "$STOW_APPLY_MODE" in
+  stow|restow) ;;
+  *) log::die "Invalid stow apply mode '$STOW_APPLY_MODE' (expected stow|restow)" ;;
+esac
+
 log::info "Selected profiles: ${profiles[*]}"
 log::info "Dry-run mode: $SETUP_DRY_RUN"
+log::info "Dotfile apply mode: $STOW_APPLY_MODE"
 
 if [[ "$RUN_PACKAGES" == "1" ]]; then
   if [[ "$AUTO_YES" != "1" && "$SETUP_DRY_RUN" != "1" ]]; then
