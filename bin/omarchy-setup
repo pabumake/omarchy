@@ -18,13 +18,11 @@ source "$REPO_ROOT/lib/stow.sh"
 PROFILE_GENERAL=0
 PROFILE_WORK=0
 PROFILE_SECURITY=0
-PROFILE_PRIVATE=0
 RUN_AUDIT_ONLY=0
 RUN_PACKAGES=1
 RUN_DOTFILES=1
 AUTO_YES=0
 SETUP_DRY_RUN=0
-SECRETS_DIR=''
 BACKUP_DIR_DEFAULT="$HOME/.local/state/omarchy-backups/$(common::timestamp)"
 BACKUP_DIR="$BACKUP_DIR_DEFAULT"
 
@@ -36,7 +34,6 @@ Profiles:
   --general
   --work
   --security
-  --private
   --all                    Enable all profiles
 
 Behavior:
@@ -45,7 +42,6 @@ Behavior:
   --dotfiles-only          Apply dotfiles only
   --dry-run                Print actions without mutating system
   --yes                    Non-interactive mode
-  --secrets-dir <path>     Path to mounted private .secrets repo (optional)
   --backup-dir <path>      Dotfile backup path (default: ~/.local/state/omarchy-backups/<timestamp>)
   -h, --help               Show help
 
@@ -76,12 +72,10 @@ while [[ "$#" -gt 0 ]]; do
     --general) PROFILE_GENERAL=1; shift ;;
     --work) PROFILE_WORK=1; shift ;;
     --security) PROFILE_SECURITY=1; shift ;;
-    --private) PROFILE_PRIVATE=1; shift ;;
     --all)
       PROFILE_GENERAL=1
       PROFILE_WORK=1
       PROFILE_SECURITY=1
-      PROFILE_PRIVATE=1
       shift
       ;;
     --audit-only) RUN_AUDIT_ONLY=1; shift ;;
@@ -89,10 +83,6 @@ while [[ "$#" -gt 0 ]]; do
     --dotfiles-only) RUN_PACKAGES=0; shift ;;
     --dry-run) SETUP_DRY_RUN=1; shift ;;
     --yes) AUTO_YES=1; shift ;;
-    --secrets-dir)
-      SECRETS_DIR="${2:-}"
-      shift 2
-      ;;
     --backup-dir)
       BACKUP_DIR="${2:-}"
       shift 2
@@ -107,7 +97,7 @@ while [[ "$#" -gt 0 ]]; do
   esac
 done
 
-if [[ "$PROFILE_GENERAL" == "0" && "$PROFILE_WORK" == "0" && "$PROFILE_SECURITY" == "0" && "$PROFILE_PRIVATE" == "0" ]]; then
+if [[ "$PROFILE_GENERAL" == "0" && "$PROFILE_WORK" == "0" && "$PROFILE_SECURITY" == "0" ]]; then
   PROFILE_GENERAL=1
 fi
 
@@ -120,17 +110,9 @@ declare -a profiles=()
 [[ "$PROFILE_GENERAL" == "1" ]] && profiles+=(general)
 [[ "$PROFILE_WORK" == "1" ]] && profiles+=(work)
 [[ "$PROFILE_SECURITY" == "1" ]] && profiles+=(security)
-[[ "$PROFILE_PRIVATE" == "1" ]] && profiles+=(private)
 
 if [[ "${#profiles[@]}" -eq 0 ]]; then
   log::die "No profiles selected"
-fi
-
-if [[ -n "$SECRETS_DIR" ]]; then
-  if [[ "$SECRETS_DIR" != /* ]]; then
-    SECRETS_DIR="$REPO_ROOT/$SECRETS_DIR"
-  fi
-  [[ -d "$SECRETS_DIR" ]] || log::die "Provided --secrets-dir does not exist: $SECRETS_DIR"
 fi
 
 if [[ "$BACKUP_DIR" != /* ]]; then

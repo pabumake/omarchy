@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 
 profiles::all() {
-  printf '%s\n' general work security private
+  printf '%s\n' general work security
 }
 
 profiles::is_valid() {
   local profile="$1"
   case "$profile" in
-    general|work|security|private|all) return 0 ;;
+    general|work|security|all) return 0 ;;
     *) return 1 ;;
   esac
 }

@@ -23,14 +23,5 @@ Purpose: offensive/defensive security stack.
 
 Includes:
 - BlackArch packages from current explicit package set.
-- security-specific dotfiles via stow package: `security`.
+- optional security-specific dotfiles via stow packages listed in `profiles/security/stow-manifest.txt`.
 - app hooks in `apps/security/*.sh`
-
-## private
-
-Purpose: private overlays for personal/workstation customization.
-
-Includes:
-- private package manifests and optional stow package `private`.
-- no secrets in this repository.
-- app hooks in `apps/private/*.sh`

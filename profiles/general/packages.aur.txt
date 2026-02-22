@@ -1,0 +1,4 @@
+dnslookup-bin
+keeper-password-manager
+yubico-authenticator
+zen-browser-bin

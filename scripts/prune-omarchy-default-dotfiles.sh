@@ -23,7 +23,7 @@ Usage: scripts/prune-omarchy-default-dotfiles.sh [options]
 Remove stow-tracked files that are byte-identical to Omarchy defaults.
 
 Options:
-  --profiles <csv>  Profile selection: general,work,security,private,all (default: all)
+  --profiles <csv>  Profile selection: general,work,security,all (default: all)
   --dry-run         Show what would be removed
   --help            Show this help
 USAGE

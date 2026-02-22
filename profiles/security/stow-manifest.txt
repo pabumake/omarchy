@@ -1,2 +1,3 @@
 # Stow package names
-security
+# (none by default)
+# Add package names here when you add files under stow/<package>/.

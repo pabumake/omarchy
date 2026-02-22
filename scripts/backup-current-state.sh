@@ -24,7 +24,7 @@ usage() {
 Usage: scripts/backup-current-state.sh [options]
 
 Profile selection:
-  --general --work --security --private --all
+  --general --work --security --all
   --profiles <csv>     e.g. general,work
 
 Options:
@@ -46,7 +46,7 @@ prompt_for_profiles() {
   local input
   local expanded=''
   while true; do
-    printf 'Select profiles to back up (general/work/security/private/all, comma-separated): ' >&2
+    printf 'Select profiles to back up (general/work/security/all, comma-separated): ' >&2
     read -r input || return 1
     [[ -n "$input" ]] || {
       log::warn "No selection provided"
@@ -229,7 +229,7 @@ snapshot_profile_artifacts() {
 
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
-    --general|--work|--security|--private)
+    --general|--work|--security)
       PROFILE_SELECTION_RAW+=("${1#--}")
       shift
       ;;
@@ -274,7 +274,7 @@ fi
 declare -a selected_profiles=()
 if [[ "${#PROFILE_SELECTION_RAW[@]}" -eq 0 ]]; then
   if [[ "$NO_PROMPT" == "1" ]]; then
-    log::die "No profile selected. Pass flags (--general/--work/--security/--private/--all) or remove --no-prompt"
+    log::die "No profile selected. Pass flags (--general/--work/--security/--all) or remove --no-prompt"
   fi
 
   while IFS= read -r profile; do

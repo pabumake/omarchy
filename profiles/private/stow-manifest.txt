@@ -1,2 +1,0 @@
-# Stow package names
-private

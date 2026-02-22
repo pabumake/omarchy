@@ -19,7 +19,7 @@ usage() {
 Usage: scripts/snapshot-packages.sh [options]
 
 Options:
-  --profiles <csv>  Profile selection: general,work,security,private,all (default: all)
+  --profiles <csv>  Profile selection: general,work,security,all (default: all)
   --dry-run         Show planned changes without writing manifests
   -h, --help        Show this help
 USAGE
@@ -217,10 +217,6 @@ WORK_AUR
   if profile_selected security "${selected_profiles[@]}"; then
     write_manifest_file "$security_repo" "$REPO_ROOT/profiles/security/packages.pacman.txt"
     write_manifest_file "$security_aur" "$REPO_ROOT/profiles/security/packages.aur.txt"
-  fi
-
-  if profile_selected private "${selected_profiles[@]}"; then
-    log::warn "Private package manifests are not auto-generated; leaving profiles/private/packages.* unchanged"
   fi
 
   log::info "Package manifest snapshot computed for profile selection: ${selected_profiles[*]}"

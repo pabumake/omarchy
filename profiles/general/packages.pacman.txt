@@ -11,3 +11,5 @@ sof-firmware
 sudo
 visual-studio-code-bin
 yq
+openvpn
+remmina

@@ -22,7 +22,7 @@ PROFILE_SELECTION_RAW=()
 
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
-    --general|--work|--security|--private)
+    --general|--work|--security)
       PROFILE_SELECTION_RAW+=("${1#--}")
       shift
       ;;
@@ -52,7 +52,7 @@ while [[ "$#" -gt 0 ]]; do
 Usage: scripts/backup-existing-dotfiles.sh [profiles...] [options]
 
 Profiles:
-  --general --work --security --private --all
+  --general --work --security --all
 
 Options:
   --profiles <csv>
